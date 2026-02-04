@@ -6,9 +6,14 @@ import 'dotenv/config';
 
 const targetEndpoints = process.env.AZURE_OPENAI_API_ENDPOINTS ?? process.env.AZURE_OPENAI_API_ENDPOINT;
 const port = Number(process.env.PORT ?? 3000);
+const proxyApiKey = process.env.AZURE_PROXY_API_KEY;
 
 if (!targetEndpoints) {
   throw new Error('AZURE_OPENAI_API_ENDPOINTS (or AZURE_OPENAI_API_ENDPOINT) is not set.');
+}
+
+if (proxyApiKey) {
+  console.log('Static API key authentication enabled.');
 }
 
 const endpointBases = parseEndpointBases(targetEndpoints);
@@ -29,6 +34,22 @@ function getNextEndpointBase(): URL {
 
 const app = express();
 app.disable('x-powered-by');
+
+function validateApiKey(request: Request, response: Response, next: () => void) {
+  if (!proxyApiKey) {
+    return next();
+  }
+
+  const authHeader = request.headers.authorization;
+  const apiKeyHeader = request.headers['api-key'];
+  const providedKey = apiKeyHeader ?? authHeader?.replace(/^Bearer\s+/i, '');
+
+  if (providedKey !== proxyApiKey) {
+    return response.status(401).json({ error: 'Invalid or missing API key.' });
+  }
+
+  next();
+}
 
 async function forwardRequest(request: Request, response: Response) {
   const targetUrl = new URL(request.originalUrl, getNextEndpointBase());
@@ -68,7 +89,7 @@ app.get('/', (_request: Request, response: Response) => {
   response.send('Azure OpenAI Proxy is running.');
 });
 
-app.all('/*path', forwardRequest);
+app.all('/*path', validateApiKey, forwardRequest);
 
 app.listen(port, () => {
   console.log(`Azure OpenAI proxy listening on port ${port}`);

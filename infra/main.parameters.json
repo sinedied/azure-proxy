@@ -28,6 +28,9 @@
     },
     "isContinuousIntegration": {
       "value": "${CI=false}"
+    },
+    "proxyApiKey": {
+      "value": "${AZURE_PROXY_API_KEY=}"
     }
   }
 }

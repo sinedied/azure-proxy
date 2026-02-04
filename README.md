@@ -84,6 +84,9 @@ azd env set AZURE_OPENAI_MODEL_CAPACITY <tokens_per_minute>
 
 # Deploy multiple regions for load balancing (comma-separated)
 azd env set AZURE_AI_LOCATION "swedencentral,eastus,westeurope"
+
+# Set a static API key to protect the proxy (optional)
+azd env set AZURE_PROXY_API_KEY <your_api_key>
 ```
 
 > [!IMPORTANT]
@@ -99,6 +102,7 @@ Once deployed, you'll receive the proxy URL in the terminal output.
 |----------|-------------|---------|
 | `AZURE_OPENAI_API_ENDPOINT` | Azure OpenAI endpoint URL(s), comma-separated for multiple | Required |
 | `AZURE_OPENAI_API_ENDPOINTS` | Alias for `AZURE_OPENAI_API_ENDPOINT` | - |
+| `AZURE_PROXY_API_KEY` | Optional static API key to protect the proxy | - |
 | `PORT` | Server port | `3000` |
 
 ## Usage

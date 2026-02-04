@@ -54,6 +54,10 @@ param defaultModelCapacity int // Set in main.parameters.json
 // Id of the user or app to assign application roles
 param principalId string = ''
 
+// Optional static API key to protect the proxy
+@secure()
+param proxyApiKey string = ''
+
 // Differentiates between automated and manual deployments
 param isContinuousIntegration bool // Set in main.parameters.json
 
@@ -144,10 +148,10 @@ module openAiProxyFunctionSettings 'br/public:avm/res/web/site/config:0.1.0' = {
   params: {
     name: 'appsettings'
     appName: openAiProxyFunction.outputs.name
-    properties: {
+    properties: union({
       AzureWebJobsFeatureFlags: 'EnableMcpCustomHandlerPreview'
       AZURE_OPENAI_API_ENDPOINT: openAiUrl
-    }
+    }, !empty(proxyApiKey) ? { AZURE_PROXY_API_KEY: proxyApiKey } : {})
     storageAccountResourceId: storage.outputs.resourceId
     storageAccountUseIdentityAuthentication: true
     applicationInsightResourceId: monitoring.outputs.applicationInsightsResourceId
