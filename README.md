@@ -103,7 +103,46 @@ Once deployed, you'll receive the proxy URL in the terminal output.
 | `AZURE_OPENAI_API_ENDPOINT` | Azure OpenAI endpoint URL(s), comma-separated for multiple | Required |
 | `AZURE_OPENAI_API_ENDPOINTS` | Alias for `AZURE_OPENAI_API_ENDPOINT` | - |
 | `AZURE_PROXY_API_KEY` | Optional static API key to protect the proxy | - |
+| `AZURE_EASY_AUTH` | Enable Azure Easy Auth with GitHub login (`true` or omit) | - |
 | `PORT` | Server port | `3000` |
+
+### Azure Easy Auth (GitHub Authentication)
+
+You can enable Azure Easy Auth to allow users to authenticate via GitHub. This is useful for:
+- Controlling access to the proxy based on GitHub identity
+- Providing personalized API credentials for each user
+- Tracking usage per user
+
+To enable Easy Auth during deployment:
+
+```bash
+# Enable Easy Auth
+azd env set AZURE_EASY_AUTH true
+
+# Set your GitHub OAuth App credentials
+# Create one at: https://github.com/settings/developers
+azd env set AZURE_GITHUB_CLIENT_ID <your_client_id>
+azd env set AZURE_GITHUB_CLIENT_SECRET <your_client_secret>
+```
+
+> [!NOTE]
+> When creating your GitHub OAuth App, set the callback URL to:
+> `https://<your-proxy-url>/.auth/callback/github`
+
+#### How Users Authenticate
+
+1. Navigate to `https://<your-proxy-url>/.auth/login/github` to log in with GitHub
+2. After login, visit `https://<your-proxy-url>/.auth/me` to get your credentials
+3. Use the Base64-encoded `X-MS-CLIENT-PRINCIPAL` value as your API key:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://<your-proxy-url>/openai/v1",
+    api_key="<your-base64-credential-from-auth-me>"
+)
+```
 
 ## Usage
 

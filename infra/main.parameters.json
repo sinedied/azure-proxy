@@ -31,6 +31,15 @@
     },
     "proxyApiKey": {
       "value": "${AZURE_PROXY_API_KEY=}"
+    },
+    "enableEasyAuth": {
+      "value": "${AZURE_EASY_AUTH=false}"
+    },
+    "gitHubClientId": {
+      "value": "${AZURE_GITHUB_CLIENT_ID=}"
+    },
+    "gitHubClientSecret": {
+      "value": "${AZURE_GITHUB_CLIENT_SECRET=}"
     }
   }
 }

@@ -83,6 +83,7 @@ azd down --purge
 | `AZURE_OPENAI_API_ENDPOINT` | Azure OpenAI endpoint URL(s), comma-separated for multiple | Required |
 | `AZURE_OPENAI_API_ENDPOINTS` | Alias for `AZURE_OPENAI_API_ENDPOINT` | - |
 | `AZURE_PROXY_API_KEY` | Optional static API key to protect the proxy | - |
+| `AZURE_EASY_AUTH` | Enable Azure Easy Auth with GitHub login (`true` or omit) | - |
 | `PORT` | Server port | `3000` |
 
 ## Coding Guidelines

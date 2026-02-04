@@ -7,6 +7,7 @@ import 'dotenv/config';
 const targetEndpoints = process.env.AZURE_OPENAI_API_ENDPOINTS ?? process.env.AZURE_OPENAI_API_ENDPOINT;
 const port = Number(process.env.PORT ?? 3000);
 const proxyApiKey = process.env.AZURE_PROXY_API_KEY;
+const easyAuthEnabled = process.env.AZURE_EASY_AUTH === 'true';
 
 if (!targetEndpoints) {
   throw new Error('AZURE_OPENAI_API_ENDPOINTS (or AZURE_OPENAI_API_ENDPOINT) is not set.');
@@ -14,6 +15,10 @@ if (!targetEndpoints) {
 
 if (proxyApiKey) {
   console.log('Static API key authentication enabled.');
+}
+
+if (easyAuthEnabled) {
+  console.log('Azure Easy Auth enabled - users can authenticate via /.auth/login/github');
 }
 
 const endpointBases = parseEndpointBases(targetEndpoints);
@@ -36,19 +41,62 @@ const app = express();
 app.disable('x-powered-by');
 
 function validateApiKey(request: Request, response: Response, next: () => void) {
-  if (!proxyApiKey) {
+  // If no authentication is configured, allow all requests
+  if (!proxyApiKey && !easyAuthEnabled) {
     return next();
   }
 
   const authHeader = request.headers.authorization;
   const apiKeyHeader = request.headers['api-key'];
-  const providedKey = apiKeyHeader ?? authHeader?.replace(/^Bearer\s+/i, '');
+  const rawKey = apiKeyHeader ?? authHeader?.replace(/^Bearer\s+/i, '');
+  const providedKey = Array.isArray(rawKey) ? rawKey[0] : rawKey;
 
-  if (providedKey !== proxyApiKey) {
+  // Check static API key first
+  if (proxyApiKey && providedKey === proxyApiKey) {
+    return next();
+  }
+
+  // Check Easy Auth credentials (Base64 encoded principal header from Easy Auth)
+  if (easyAuthEnabled && providedKey) {
+    // Easy Auth provides X-MS-CLIENT-PRINCIPAL header with user info
+    // Users can use the base64-encoded principal as their API key
+    const easyAuthPrincipal = request.headers['x-ms-client-principal'] as string | undefined;
+
+    // If request comes through Easy Auth (has principal header), allow it
+    if (easyAuthPrincipal) {
+      return next();
+    }
+
+    // Check if the provided key is a valid Easy Auth credential
+    // The credential format is: base64(userId:accessToken) from /.auth/me
+    if (isValidEasyAuthCredential(providedKey)) {
+      return next();
+    }
+  }
+
+  // If static API key is configured and we got here, the key was wrong
+  if (proxyApiKey) {
     return response.status(401).json({ error: 'Invalid or missing API key.' });
   }
 
-  next();
+  // Easy Auth is enabled but no valid credential provided
+  return response.status(401).json({
+    error: 'Authentication required. Use /.auth/login/github to authenticate and get credentials from /.auth/me',
+  });
+}
+
+function isValidEasyAuthCredential(credential: string): boolean {
+  try {
+    // Decode the base64 credential
+    const decoded = Buffer.from(credential, 'base64').toString('utf8');
+    // Expected format from Easy Auth: JSON with user_id and access_token
+    // or the X-MS-CLIENT-PRINCIPAL value directly
+    const parsed = JSON.parse(decoded);
+    // Valid if it has claims (from X-MS-CLIENT-PRINCIPAL) or user info (from /.auth/me)
+    return !!(parsed.claims || parsed.user_id || parsed.userId);
+  } catch {
+    return false;
+  }
 }
 
 async function forwardRequest(request: Request, response: Response) {

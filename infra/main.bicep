@@ -58,6 +58,17 @@ param principalId string = ''
 @secure()
 param proxyApiKey string = ''
 
+// Optional Easy Auth configuration for GitHub authentication
+@description('Enable Azure Easy Auth with GitHub identity provider')
+param enableEasyAuth bool = false
+
+@description('GitHub OAuth App Client ID for Easy Auth')
+param gitHubClientId string = ''
+
+@description('GitHub OAuth App Client Secret for Easy Auth (stored in app settings)')
+@secure()
+param gitHubClientSecret string = ''
+
 // Differentiates between automated and manual deployments
 param isContinuousIntegration bool // Set in main.parameters.json
 
@@ -148,14 +159,33 @@ module openAiProxyFunctionSettings 'br/public:avm/res/web/site/config:0.1.0' = {
   params: {
     name: 'appsettings'
     appName: openAiProxyFunction.outputs.name
-    properties: union({
-      AzureWebJobsFeatureFlags: 'EnableMcpCustomHandlerPreview'
-      AZURE_OPENAI_API_ENDPOINT: openAiUrl
-    }, !empty(proxyApiKey) ? { AZURE_PROXY_API_KEY: proxyApiKey } : {})
+    properties: union(
+      {
+        AzureWebJobsFeatureFlags: 'EnableMcpCustomHandlerPreview'
+        AZURE_OPENAI_API_ENDPOINT: openAiUrl
+      },
+      !empty(proxyApiKey) ? { AZURE_PROXY_API_KEY: proxyApiKey } : {},
+      enableEasyAuth ? {
+        AZURE_EASY_AUTH: 'true'
+        GITHUB_CLIENT_SECRET: gitHubClientSecret
+      } : {}
+    )
     storageAccountResourceId: storage.outputs.resourceId
     storageAccountUseIdentityAuthentication: true
     applicationInsightResourceId: monitoring.outputs.applicationInsightsResourceId
   }
+}
+
+// Easy Auth configuration with GitHub identity provider
+module easyAuth 'easyauth.bicep' = if (enableEasyAuth) {
+  scope: resourceGroup
+  params: {
+    functionAppName: openAiProxyFunction.outputs.name
+    gitHubClientId: gitHubClientId
+  }
+  dependsOn: [
+    openAiProxyFunctionSettings
+  ]
 }
 
 module openAiProxyAppServicePlan 'br/public:avm/res/web/serverfarm:0.4.1' = {
